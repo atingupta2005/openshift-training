@@ -1,0 +1,33 @@
+# ImageStream: OpenShift's internal image catalog entry for this app
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: d8-s2i
+---
+# BuildConfig: reusable build definition (Git source -> S2I builder -> ImageStreamTag)
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: d8-s2i
+spec:
+  # Source-to-Image (S2I) clones Git source and builds it using the ubi9/nodejs-22 builder
+  source:
+    type: Git
+    git:
+      uri: https://github.com/sclorg/nodejs-ex.git
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: DockerImage
+        name: registry.access.redhat.com/ubi9/nodejs-22:latest
+  # Push the built image to ImageStreamTag d8-s2i:v1 in the internal registry
+  output:
+    to:
+      kind: ImageStreamTag
+      name: d8-s2i:v1
+  # Empty triggers: build runs only when started manually via oc start-build
+  triggers: []
+  # Keep only the 2 most recent successful and failed build records
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2

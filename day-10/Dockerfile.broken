@@ -1,0 +1,5 @@
+# Base Red Hat Apache image (runs as non-root on port 8080)
+FROM registry.access.redhat.com/ubi9/httpd-24:latest
+# Fail the build with exit code 42 on purpose to practice diagnosing build logs
+RUN exit 42
+EXPOSE 8080

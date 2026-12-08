@@ -1,0 +1,64 @@
+# Deployment runs a lightweight Python web server on port 8080
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d7-network
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: d7-network
+  template:
+    metadata:
+      labels:
+        app: d7-network
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: app
+        image: registry.access.redhat.com/ubi9/python-311:latest
+        imagePullPolicy: IfNotPresent
+        command:
+        - /bin/sh
+        - -c
+        args:
+        - mkdir -p /tmp/day7-web && echo "<h1>OpenShift Day 7</h1>" > /tmp/day7-web/index.html
+          && exec python3 -m http.server 8080 --bind 0.0.0.0 --directory /tmp/day7-web
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        ports:
+        - name: http
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          periodSeconds: 5
+---
+# ClusterIP Service routes internal traffic to Pods matching label app: d7-network
+apiVersion: v1
+kind: Service
+metadata:
+  name: d7-network
+spec:
+  selector:
+    app: d7-network
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http

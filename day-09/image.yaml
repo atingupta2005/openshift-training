@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d9-image
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: d9-image
+  template:
+    metadata:
+      labels:
+        app: d9-image
+    spec:
+      containers:
+      - name: app
+        # Nonexistent image tag on purpose to demonstrate ErrImagePull / ImagePullBackOff
+        image: registry.access.redhat.com/ubi9/ubi-minimal:day9-invalid-tag
+        command:
+        - /bin/sh
+        - -c
+        - sleep 3600
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false

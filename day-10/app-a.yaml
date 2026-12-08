@@ -1,0 +1,96 @@
+# API group for this resource.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: d10-a
+data:
+  APP_ENV: training
+---
+# API group for this resource.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d10-a
+spec:
+  # Number of desired application replicas.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: d10-a
+  template:
+    metadata:
+      labels:
+        app: d10-a
+    spec:
+      # This application does not need API credentials.
+      automountServiceAccountToken: false
+      # Restrict container privileges and use the default seccomp profile.
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        # Replaced via sed with the built d10-a:v1 @sha256 image digest
+        image: REPLACE_IMAGE
+        ports:
+        # Listen on an unprivileged port.
+        - containerPort: 8080
+        # Requests reserve capacity; limits cap resource use.
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+        # Restrict container privileges and use the default seccomp profile.
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        env:
+        - name: APP_ENV
+          valueFrom:
+            # Keep application configuration separate from the image.
+            configMapKeyRef:
+              name: d10-a
+              key: APP_ENV
+        # Route traffic only to ready application containers.
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          periodSeconds: 5
+          timeoutSeconds: 2
+---
+# API group for this resource.
+apiVersion: v1
+kind: Service
+metadata:
+  name: d10-a
+spec:
+  selector:
+    app: d10-a
+  ports:
+  - name: http
+    port: 8080
+    # Forward traffic to the application port or named Service port.
+    targetPort: 8080
+---
+# API group for this resource.
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: d10-a
+spec:
+  to:
+    kind: Service
+    name: d10-a
+  port:
+    # Forward traffic to the application port or named Service port.
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

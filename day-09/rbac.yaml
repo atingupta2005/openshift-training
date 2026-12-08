@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: d9-reader
+---
+# Role grants read-only access (get, list) to Pods in this namespace only
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: d9-reader
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+---
+# RoleBinding connects the d9-reader Role to the d9-reader ServiceAccount
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: d9-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: d9-reader
+subjects:
+- kind: ServiceAccount
+  name: d9-reader
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d9-identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: d9-identity
+  template:
+    metadata:
+      labels:
+        app: d9-identity
+    spec:
+      containers:
+      - name: app
+        image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+        command:
+        - /bin/sh
+        - -c
+        - sleep 3600
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      # Run this Pod as d9-reader and mount its API token for the curl check
+      serviceAccountName: d9-reader
+      automountServiceAccountToken: true

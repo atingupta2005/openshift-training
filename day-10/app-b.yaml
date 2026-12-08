@@ -1,0 +1,50 @@
+# API group for this resource.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d10-b
+spec:
+  # Number of desired application replicas.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: d10-b
+  template:
+    metadata:
+      labels:
+        app: d10-b
+    spec:
+      # This application does not need API credentials.
+      automountServiceAccountToken: false
+      # Restrict container privileges and use the default seccomp profile.
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        # Replaced via sed with the built d10-b:v1 @sha256 image digest
+        image: REPLACE_IMAGE
+        ports:
+        # Listen on an unprivileged port.
+        - containerPort: 8080
+        # Requests reserve capacity; limits cap resource use.
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        # Restrict container privileges and use the default seccomp profile.
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        # Route traffic only to ready application containers.
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          periodSeconds: 5

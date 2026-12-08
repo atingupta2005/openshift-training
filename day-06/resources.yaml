@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d6-resources
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      training-day6: d6-resources
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        training-day6: d6-resources
+    spec:
+      containers:
+      - name: web
+        image: registry.access.redhat.com/ubi9/httpd-24:latest
+        ports:
+        - containerPort: 8080
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        # Requests are lower than limits -> QoS Class: Burstable
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi

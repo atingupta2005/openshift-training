@@ -1,0 +1,30 @@
+# ImageStream: OpenShift's internal image catalog entry for this app
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: d8-docker
+---
+# BuildConfig: reusable build definition (local folder upload -> Dockerfile -> ImageStreamTag)
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: d8-docker
+spec:
+  # Binary source accepts local files uploaded via oc start-build --from-dir=...
+  source:
+    type: Binary
+    binary: {}
+  # Docker strategy looks for a Dockerfile at the root of the uploaded folder
+  strategy:
+    type: Docker
+    dockerStrategy: {}
+  # Push the built image to ImageStreamTag d8-docker:v1 in the internal registry
+  output:
+    to:
+      kind: ImageStreamTag
+      name: d8-docker:v1
+  # Empty triggers: build runs only when started manually via oc start-build
+  triggers: []
+  # Keep only the 2 most recent successful and failed build records
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2

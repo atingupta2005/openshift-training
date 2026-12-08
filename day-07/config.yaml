@@ -1,0 +1,66 @@
+# ConfigMap stores non-sensitive settings outside the container image
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: d7-config
+data:
+  APP_ENV: DEV
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d7-config
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: d7-config
+  template:
+    metadata:
+      labels:
+        app: d7-config
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: app
+        image: registry.access.redhat.com/ubi9/python-311:latest
+        imagePullPolicy: IfNotPresent
+        command:
+        - /bin/sh
+        - -c
+        args:
+        - exec sleep 3600
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        # Method 1: inject ConfigMap key as a process environment variable (static until Pod restart)
+        env:
+        - name: APP_ENV
+          valueFrom:
+            configMapKeyRef:
+              name: d7-config
+              key: APP_ENV
+        # Method 2: mount ALL ConfigMap keys as files (refreshes automatically in background)
+        # Each key becomes a filename (/etc/day7-config/APP_ENV) with its value as the content
+        volumeMounts:
+        - name: settings
+          mountPath: /etc/day7-config
+          readOnly: true
+      volumes:
+      - name: settings
+        configMap:
+          name: d7-config

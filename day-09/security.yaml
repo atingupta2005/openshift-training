@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: d9-security
+  labels:
+    app: d9-security
+spec:
+  containers:
+  - name: app
+    image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+    # Sets file mode 400 (read-only) on purpose so writing fails until chmod u+w is run
+    command:
+    - /bin/sh
+    - -c
+    - set -e; echo initial > /work/data; chmod 400 /work/data; sleep 3600
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      runAsNonRoot: true
+    volumeMounts:
+    - name: shared
+      mountPath: /work
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  volumes:
+  - name: shared
+    emptyDir: {}
+  automountServiceAccountToken: false

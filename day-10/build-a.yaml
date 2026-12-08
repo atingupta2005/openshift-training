@@ -1,0 +1,38 @@
+# API group for this resource.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: d10-a
+---
+# API group for this resource.
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: d10-a
+spec:
+  # Select the input used to build the image.
+  source:
+    type: Git
+    git:
+      uri: https://github.com/sclorg/nodejs-ex.git
+  strategy:
+    type: Source
+    sourceStrategy:
+      from:
+        kind: DockerImage
+        name: registry.access.redhat.com/ubi9/nodejs-22:latest
+  # Publish the result to the project ImageStreamTag.
+  output:
+    to:
+      kind: ImageStreamTag
+      name: d10-a:v1
+  # Empty triggers: build runs only when started manually via oc start-build
+  triggers: []
+  # Requests reserve capacity; limits cap resource use.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: '1'
+      memory: 1Gi

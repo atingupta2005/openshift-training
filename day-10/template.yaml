@@ -1,0 +1,66 @@
+# API group for this resource.
+apiVersion: template.openshift.io/v1
+kind: Template
+metadata:
+  name: d10-template
+# Values supplied by the developer when processing the template.
+parameters:
+- name: IMAGE
+  value: registry.access.redhat.com/ubi9/httpd-24:latest
+- name: ENV
+  value: dev
+- name: REPLICAS
+  value: '1'
+# Resources emitted when the template is processed.
+objects:
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    name: d10-template
+  spec:
+    # Double braces ${{...}} output an unquoted integer instead of a string
+    replicas: ${{REPLICAS}}
+    selector:
+      matchLabels:
+        app: d10-template
+    template:
+      metadata:
+        labels:
+          app: d10-template
+      spec:
+        # This application does not need API credentials.
+        automountServiceAccountToken: false
+        # Restrict container privileges and use the default seccomp profile.
+        securityContext:
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+        - name: web
+          image: ${IMAGE}
+          ports:
+          # Listen on an unprivileged port.
+          - containerPort: 8080
+          # Requests reserve capacity; limits cap resource use.
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          # Restrict container privileges and use the default seccomp profile.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            runAsNonRoot: true
+          env:
+          - name: APP_ENV
+            value: ${ENV}
+          # Route traffic only to ready application containers.
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 2

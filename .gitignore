@@ -1,0 +1,30 @@
+# Exclude Trainer-only & archived materials
+_trainer/
+**/_trainer/
+_archive/
+**/_archive/
+Trainer/
+**/Trainer/
+
+# Exclude presentation slide decks (.pptx)
+*.pptx
+
+# Exclude credentials, tokens, and cluster config
+redhat-developer-sandbox-details.txt
+*sandbox-details*
+*.token
+.kube/
+kubeconfig*
+
+# Exclude internal trainer/prep files
+Training_Lab_Task_Tracker.md
+Containerzation using OpenShift Developer.pdf
+
+# Exclude OS, Office lock files, and temporary artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.tmp
+*.bak
+*.log

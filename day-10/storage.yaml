@@ -1,0 +1,183 @@
+# API group for this resource.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: d10-c-page
+data:
+  index.html: 'Day 10 web tier ready
+
+    '
+---
+# API group for this resource.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: d10-c-data
+spec:
+  accessModes:
+  - ReadWriteOnce
+  # Requests reserve capacity; limits cap resource use.
+  resources:
+    requests:
+      storage: 1Gi
+---
+# API group for this resource.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: d10-c-secret
+type: Opaque
+stringData:
+  APP_KEY: training-only
+---
+# API group for this resource.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d10-c-writer
+spec:
+  # Number of desired application replicas.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: d10-c-writer
+  template:
+    metadata:
+      labels:
+        app: d10-c-writer
+    spec:
+      # This application does not need API credentials.
+      automountServiceAccountToken: false
+      # Restrict container privileges and use the default seccomp profile.
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        image: registry.access.redhat.com/ubi9/httpd-24:latest
+        ports:
+        # Listen on an unprivileged port.
+        - containerPort: 8080
+        # Requests reserve capacity; limits cap resource use.
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        # Restrict container privileges and use the default seccomp profile.
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - name: data
+          mountPath: /data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          # Reuse the claim when the writer Pod is replaced.
+          claimName: d10-c-data
+  # Recreate stops the old Pod before starting the replacement so the RWO PVC detaches cleanly
+  strategy:
+    type: Recreate
+---
+# API group for this resource.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d10-c-web
+spec:
+  # Number of desired application replicas.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: d10-c-web
+  template:
+    metadata:
+      labels:
+        app: d10-c-web
+    spec:
+      # This application does not need API credentials.
+      automountServiceAccountToken: false
+      # Restrict container privileges and use the default seccomp profile.
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        image: registry.access.redhat.com/ubi9/httpd-24:latest
+        ports:
+        # Listen on an unprivileged port.
+        - containerPort: 8080
+        # Requests reserve capacity; limits cap resource use.
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        # Restrict container privileges and use the default seccomp profile.
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        env:
+        - name: APP_KEY
+          valueFrom:
+            # Read the value from a Secret instead of hardcoding it in the Deployment.
+            secretKeyRef:
+              name: d10-c-secret
+              key: APP_KEY
+        volumeMounts:
+        - name: page
+          mountPath: /var/www/html/index.html
+          subPath: index.html
+          readOnly: true
+        # Route traffic only to ready application containers.
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          periodSeconds: 5
+          timeoutSeconds: 2
+      volumes:
+      - name: page
+        configMap:
+          name: d10-c-page
+---
+# API group for this resource.
+apiVersion: v1
+kind: Service
+metadata:
+  name: d10-c-web
+spec:
+  selector:
+    app: d10-c-web
+  ports:
+  - name: http
+    port: 8080
+    # Forward traffic to the application port or named Service port.
+    targetPort: 8080
+---
+# API group for this resource.
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: d10-c-web
+spec:
+  to:
+    kind: Service
+    name: d10-c-web
+  port:
+    # Forward traffic to the application port or named Service port.
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

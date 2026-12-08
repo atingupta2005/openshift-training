@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: d9-config
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: d9-config
+  template:
+    metadata:
+      labels:
+        app: d9-config
+    spec:
+      containers:
+      - name: app
+        image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+        command:
+        - /bin/sh
+        - -c
+        - if [ "$APP_MODE" != ready ]; then echo "Invalid APP_MODE"; exit 1; fi; echo
+          "Configuration accepted"; sleep 3600
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        # Intentionally set to "broken" so the container exits 1 until fixed via oc set env
+        env:
+        - name: APP_MODE
+          value: broken
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      automountServiceAccountToken: false

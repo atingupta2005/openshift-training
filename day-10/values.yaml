@@ -1,0 +1,6 @@
+# Default container image used by templates/deployment.yaml
+image: registry.access.redhat.com/ubi9/httpd-24:latest
+# Initial APP_ENV value (overridden during upgrade with --set environment=test)
+environment: dev
+# Number of desired Pod replicas
+replicas: 1
